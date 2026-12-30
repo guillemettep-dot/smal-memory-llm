@@ -4,10 +4,35 @@ A language model whose long-range memory is a **small, fixed-size learned slot s
 cache that grows with the context. The model writes into a few hundred slots as it reads, and later tokens read
 facts back out of those slots, so the memory costs the same at 1,000 tokens as at 1,000,000.
 
-This repo is a verbatim snapshot of the code of a live research run (**sh25**), trained on one RTX 3060 (12 GB).
-It is research code, not a library: the comments record what was tried, what was measured, and what failed.
+This repo holds verbatim snapshots of the code of several research runs, one folder per run. The newest is
+**sh51**, a 1.3B-parameter model training now. It is research code, not a library: the comments record what was
+tried, what was measured, and what failed.
 
-## The model (sh25)
+## The runs
+
+| folder | model | parameters | trunk | memories written at | data, batch |
+|---|---|---|---|---|---|
+| `sh51/` | sh51 (current run) | 1.30B dense | 32 layers, d_model 1536, d_ff 5760 | layers 14, 19, 25; 6 heads x 384 slots; 2 queries per head | FineWeb-Edu 100B streamed, 737,280 tokens per update, always 1,024-token windows |
+| `sh50/` | sh50 | 1.38B (MoE) | 16 layers, d_model 1536, 4 experts top-2 (width 3072) | layers 6, 9, 12; 32-token block writes, sign fill; 4 queries | FineWeb-Edu, length curriculum 128 -> 1024 |
+| `sh48b/` | sh48b | 3.0B (MoE) | 18 layers, d_model 3584, 4 experts top-2 (width 2496) | layers 4, 8, 12; 4 queries | FineWeb-Edu, 245,760 tokens per update, curriculum |
+| `sh47r/` | sh47r | 1.47B (MoE) | 16 layers, d_model 2496, 4 experts top-2 (width 1728) | layers 5, 8, 12; 4 queries | FineWeb-Edu, 245,760 tokens per update, curriculum |
+| `sh36/` | sh36 | MoE | 18 layers, d_model 2048, 4 experts top-2 (width 1408) | layers 4, 8, 12; 4 queries | FineWeb-Edu, 245,760 tokens per update, curriculum, data-parallel on 4 GPUs |
+| `gqa25/` | sh25 | 734.5M (MoE) | 12 layers, d_model 2048 | layer 6 (plus an encoder memory at layer 2) | FineWeb-Edu sample-10BT, 65,536 tokens per step, on one RTX 3060 |
+
+Each run folder holds the trainer (`train_sh.py`), the model (`memlm_sh.py` for the shared memory, `memlm_kv.py` /
+`memlm_m5.py` for the language model), the kernels it imports, the needle probe (`needle_pl_lm.py`, or `needle_pl.py` in sh36 and sh47r) and the exact
+shell script that launched the run (`run_*.sh`). Only the files the trainer actually imports are included; the
+CUDA sources of the memory kernels are in `sh50/poolcu2/` and `sh51/poolcu2/` and are compiled at runtime.
+
+What sh51 adds over sh50: a dense trunk twice as deep, a per-fact read gate (`--sh_rgate 1`: the gate scales each
+stored fact's match score, 0.7 cosine or more counts in full), fp32 master weights with bf16 compute, 2 queries per
+head, and streamed FineWeb-Edu 100B data (`fwe_fetch.py`, `fwe_stream.py`). Note: `gqa57` (sh51) also fixes a bug
+in the earlier trainers, where the gradients of the parameters kept in fp32 (dim < 2: norms, biases, gates) were never
+zeroed between updates, so sh36, sh47r, sh48b and sh50 stepped those parameters on a running sum of gradients.
+
+sh47r's folder is the code as it was before an automated debugger made a small tokenizer patch to it during the run.
+
+## The sh25 model
 
 | | |
 |---|---|
@@ -48,10 +73,14 @@ Requirements as used: Python 3.12, PyTorch 2.13 (CUDA 13.0), Triton 3.7, numpy, 
 1. `python data_prep/prep_data.py` (or `prep_fast.py`) to stream and tokenise the data, then `python data_prep/build_index.py`.
 2. `bash gqa25/run_sh25.sh`.
 
-Paths are hard-coded to the machine the run lives on (`/home/paul/memprobe` for code and data, `/mnt/ssd/...` for
+For the newer runs, the `run_*.sh` in each folder is the command line; the data for sh51 is fetched by
+`sh51/fwe_fetch.py`. Paths are hard-coded to the machine each run lived on (`/workspace/memprobe` on the rented GPUs)
+and must be edited.
+
+For sh25, paths are hard-coded to the machine the run lives on (`/home/paul/memprobe` for code and data, `/mnt/ssd/...` for
 checkpoints); `MEMPROBE_ROOT` overrides the root in the scripts that read it. `run_sh25.sh` resumes from a checkpoint;
 to train from scratch, start from `run_sh22.sh`, the last from-scratch arm.
 
 ## License
 
-No license has been chosen yet, so default copyright applies.
+MIT, see `LICENSE`.
