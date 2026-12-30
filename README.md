@@ -83,4 +83,4 @@ to train from scratch, start from `run_sh22.sh`, the last from-scratch arm.
 
 ## License
 
-MIT, see `LICENSE`.
+MIT + No Capture License (MITNC-1.1, SPDX `LicenseRef-MITNC-1.1`), see `LICENSE`. This is a source-available license, not an OSI open-source one.
