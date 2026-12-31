@@ -32,6 +32,12 @@ zeroed between updates, so sh36, sh47r, sh48b and sh50 stepped those parameters 
 
 sh47r's folder is the code as it was before an automated debugger made a small tokenizer patch to it during the run.
 
+## Needle results
+
+Every needle score of sh51 is in `sh51/needle_results.csv` (one row per 100 updates, described in
+`sh51/needle_results.md`), and sh50's recovered scores are in `sh50/needle_results.csv`. The probe plants a 4-digit
+code and asks for it 64 to 1,024 tokens later; `digits_total` counts the code's number tokens predicted right, out of 3,048.
+
 ## The sh25 model
 
 | | |
